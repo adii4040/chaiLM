@@ -1,3 +1,4 @@
+import "dotenv/config";
 import app from './src/app.js';
 import connectDb from './src/db/db.js';
 import dns from "node:dns";
