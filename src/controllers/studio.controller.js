@@ -249,16 +249,73 @@ async function resolveWorkspaceAndSource(workspaceId, sourceId, userId) {
 }
 
 
+async function verifyRegenerationTarget({ artifactId, workspaceId, userId, type }) {
+  if (!artifactId) return;
+  const existing = await StudioArtifact.findOne({ artifactId, workspaceId, userId, type }).select("_id");
+  if (!existing) {
+    const error = new Error("Artifact not found for regeneration");
+    error.statusCode = 404;
+    throw error;
+  }
+}
+
+async function upsertStudioArtifact({
+  artifactId,
+  workspaceId,
+  userId,
+  sourceId,
+  type,
+  title,
+  data,
+  metadata,
+  extraFields = {},
+}) {
+  if (artifactId) {
+    const updated = await StudioArtifact.findOneAndUpdate(
+      { artifactId, workspaceId, userId, type },
+      {
+        $set: {
+          sourceId,
+          title,
+          data,
+          metadata,
+          ...extraFields,
+        },
+      },
+      { returnDocument: "after" }
+    );
+    if (!updated) {
+      const error = new Error("Artifact not found for regeneration");
+      error.statusCode = 404;
+      throw error;
+    }
+    return { artifact: updated, isUpdate: true };
+  }
+
+  const created = await StudioArtifact.create({
+    workspaceId,
+    userId,
+    sourceId,
+    type,
+    title,
+    data,
+    metadata,
+    ...extraFields,
+  });
+  return { artifact: created, isUpdate: false };
+}
+
 /**
  * POST /api/studio/study-guide
  * Generate and save Study Guide artifact.
  */
 export async function generateStudyGuide(req, res) {
   try {
-    const { workspaceId, sourceId, title, options } = req.body;
+    const { workspaceId, sourceId, artifactId, title, options } = req.body;
     const userId = req.user?._id;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
+    await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "study_guide" });
 
     const studyGuideData = await generateStudyGuideArtifact({
       sourceTitle: source.title,
@@ -268,7 +325,8 @@ export async function generateStudyGuide(req, res) {
       options: options || {},
     });
 
-    const artifact = await StudioArtifact.create({
+    const { artifact, isUpdate } = await upsertStudioArtifact({
+      artifactId,
       workspaceId,
       userId: effectiveUserId,
       sourceId: source.sourceId,
@@ -286,9 +344,9 @@ export async function generateStudyGuide(req, res) {
       await incrementUserUsage(effectiveUserId, "studyGuides", 1);
     }
 
-    return res.status(201).json({
+    return res.status(isUpdate ? 200 : 201).json({
       success: true,
-      message: "Study guide generated successfully",
+      message: isUpdate ? "Study guide regenerated successfully" : "Study guide generated successfully",
       artifact,
     });
   } catch (error) {
@@ -301,7 +359,7 @@ export async function generateStudyGuide(req, res) {
       });
     }
     console.error("[Studio Controller] generateStudyGuide error:", error);
-    return res.status(400).json({ error: error.message });
+    return res.status(error.statusCode || 400).json({ error: error.message });
   }
 }
 
@@ -311,10 +369,11 @@ export async function generateStudyGuide(req, res) {
  */
 export async function generateFlashcards(req, res) {
   try {
-    const { workspaceId, sourceId, title, cardCount, options } = req.body;
+    const { workspaceId, sourceId, artifactId, title, cardCount, options } = req.body;
     const userId = req.user?._id;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
+    await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "flashcards" });
 
     const cardOptions = {
       ...(options || {}),
@@ -329,7 +388,8 @@ export async function generateFlashcards(req, res) {
       options: cardOptions,
     });
 
-    const artifact = await StudioArtifact.create({
+    const { artifact, isUpdate } = await upsertStudioArtifact({
+      artifactId,
       workspaceId,
       userId: effectiveUserId,
       sourceId: source.sourceId,
@@ -347,9 +407,9 @@ export async function generateFlashcards(req, res) {
       await incrementUserUsage(effectiveUserId, "flashcards", 1);
     }
 
-    return res.status(201).json({
+    return res.status(isUpdate ? 200 : 201).json({
       success: true,
-      message: "Flashcards generated successfully",
+      message: isUpdate ? "Flashcards regenerated successfully" : "Flashcards generated successfully",
       artifact,
     });
   } catch (error) {
@@ -362,7 +422,7 @@ export async function generateFlashcards(req, res) {
       });
     }
     console.error("[Studio Controller] generateFlashcards error:", error);
-    return res.status(400).json({ error: error.message });
+    return res.status(error.statusCode || 400).json({ error: error.message });
   }
 }
 
@@ -372,10 +432,11 @@ export async function generateFlashcards(req, res) {
  */
 export async function generateQuiz(req, res) {
   try {
-    const { workspaceId, sourceId, userPrompt, title, questionCount, difficulty, options } = req.body;
+    const { workspaceId, sourceId, artifactId, userPrompt, title, questionCount, difficulty, options } = req.body;
     const userId = req.user?._id;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
+    await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "quiz" });
 
     const quizOptions = {
       ...(options || {}),
@@ -392,7 +453,8 @@ export async function generateQuiz(req, res) {
       options: quizOptions,
     });
 
-    const artifact = await StudioArtifact.create({
+    const { artifact, isUpdate } = await upsertStudioArtifact({
+      artifactId,
       workspaceId,
       userId: effectiveUserId,
       sourceId: source.sourceId,
@@ -411,9 +473,9 @@ export async function generateQuiz(req, res) {
       await incrementUserUsage(effectiveUserId, "quizzes", 1);
     }
 
-    return res.status(201).json({
+    return res.status(isUpdate ? 200 : 201).json({
       success: true,
-      message: "Quiz generated successfully",
+      message: isUpdate ? "Quiz regenerated successfully" : "Quiz generated successfully",
       artifact,
     });
   } catch (error) {
@@ -426,7 +488,7 @@ export async function generateQuiz(req, res) {
       });
     }
     console.error("[Studio Controller] generateQuiz error:", error);
-    return res.status(400).json({ error: error.message });
+    return res.status(error.statusCode || 400).json({ error: error.message });
   }
 }
 
@@ -436,10 +498,11 @@ export async function generateQuiz(req, res) {
  */
 export async function generateMindMap(req, res) {
   try {
-    const { workspaceId, sourceId, title, options } = req.body;
+    const { workspaceId, sourceId, artifactId, title, options } = req.body;
     const userId = req.user?._id;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
+    await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "mindmap" });
 
     const mindmapData = await generateMindMapArtifact({
       sourceTitle: source.title,
@@ -449,7 +512,8 @@ export async function generateMindMap(req, res) {
       options: options || {},
     });
 
-    const artifact = await StudioArtifact.create({
+    const { artifact, isUpdate } = await upsertStudioArtifact({
+      artifactId,
       workspaceId,
       userId: effectiveUserId,
       sourceId: source.sourceId,
@@ -467,9 +531,9 @@ export async function generateMindMap(req, res) {
       await incrementUserUsage(effectiveUserId, "mindmaps", 1);
     }
 
-    return res.status(201).json({
+    return res.status(isUpdate ? 200 : 201).json({
       success: true,
-      message: "Mind map generated successfully",
+      message: isUpdate ? "Mind map regenerated successfully" : "Mind map generated successfully",
       artifact,
     });
   } catch (error) {
@@ -482,7 +546,7 @@ export async function generateMindMap(req, res) {
       });
     }
     console.error("[Studio Controller] generateMindMap error:", error);
-    return res.status(400).json({ error: error.message });
+    return res.status(error.statusCode || 400).json({ error: error.message });
   }
 }
 
@@ -492,10 +556,11 @@ export async function generateMindMap(req, res) {
  */
 export async function generateAudioOverview(req, res) {
   try {
-    const { workspaceId, sourceId, title, options } = req.body;
+    const { workspaceId, sourceId, artifactId, title, options } = req.body;
     const userId = req.user?._id;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
+    await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "audio_overview" });
 
     const audioData = await generateAudioOverviewArtifact({
       sourceTitle: source.title,
@@ -505,14 +570,19 @@ export async function generateAudioOverview(req, res) {
       options: options || {},
     });
 
-    const artifact = await StudioArtifact.create({
+    const { artifact, isUpdate } = await upsertStudioArtifact({
+      artifactId,
       workspaceId,
       userId: effectiveUserId,
       sourceId: source.sourceId,
       type: "audio_overview",
       title: title || audioData.episodeTitle || `${source.title} Audio Overview`,
       data: audioData,
-      audioStatus: "pending",
+      extraFields: {
+        audioStatus: "pending",
+        audioUrl: null,
+        audioError: null,
+      },
       metadata: {
         sourceTitle: source.title,
         sourceType: source.sourceType,
@@ -536,9 +606,11 @@ export async function generateAudioOverview(req, res) {
       },
     });
 
-    return res.status(201).json({
+    return res.status(isUpdate ? 200 : 201).json({
       success: true,
-      message: "Audio overview script generated successfully",
+      message: isUpdate
+        ? "Audio overview script regenerated successfully"
+        : "Audio overview script generated successfully",
       artifact,
     });
   } catch (error) {
@@ -551,7 +623,7 @@ export async function generateAudioOverview(req, res) {
       });
     }
     console.error("[Studio Controller] generateAudioOverview error:", error);
-    return res.status(400).json({ error: error.message });
+    return res.status(error.statusCode || 400).json({ error: error.message });
   }
 }
 
