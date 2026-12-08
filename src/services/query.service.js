@@ -85,7 +85,24 @@ export async function getQueryTranslation({ vectorStore, query, workspaceId, sou
 }
 
 
-export async function retrieveChunks({ vectorStore, query, workspaceId, sourceFilterCondition, translations, hydePassage }) {
+function getDynamicRetrievalLimits(numSources) {
+  if (numSources <= 1) {
+    return {
+      vectorTopK: config.retrieval.vectorTopK || 10,
+      finalTopK: config.retrieval.finalTopK || 5,
+    };
+  }
+  if (numSources === 2) {
+    return { vectorTopK: 14, finalTopK: 7 };
+  }
+  if (numSources === 3) {
+    return { vectorTopK: 18, finalTopK: 9 };
+  }
+  return { vectorTopK: 24, finalTopK: 12 };
+}
+
+
+export async function retrieveChunks({ vectorStore, query, workspaceId, sourceFilterCondition, translations, hydePassage, vectorTopK }) {
   const searchRequests = [
     { type: "original", query },
     { type: "rewritten", query: translations.rewritten },
@@ -95,7 +112,7 @@ export async function retrieveChunks({ vectorStore, query, workspaceId, sourceFi
   ];
 
   const vectorRetriever = vectorStore.asRetriever({
-    k: config.retrieval.vectorTopK || 10,
+    k: vectorTopK || config.retrieval.vectorTopK || 10,
     filter: {
       must: [
         { key: "metadata.workspaceId", match: { value: workspaceId } },
@@ -212,6 +229,10 @@ export async function processQueryPipeline({ query, workspaceId, userId, selecte
 
   // 2. Resolve and validate selectedSourceIds against workspace sources
   const targetSourceFilters = await getSourceFilters(workspaceDoc, selectedSourceIds);
+  const numSources = targetSourceFilters.length > 0
+    ? targetSourceFilters.length
+    : (workspaceDoc.sources?.length || 1);
+  const { vectorTopK, finalTopK } = getDynamicRetrievalLimits(numSources);
 
   // 3. Build source filtering conditions for the vector database query
   const sourceFilterCondition = targetSourceFilters.length > 0
@@ -225,7 +246,7 @@ export async function processQueryPipeline({ query, workspaceId, userId, selecte
   const { translations, hydePassage } = await getQueryTranslation({ vectorStore, query, workspaceId, sourceFilterCondition });
 
   // 6. Retrieve relevant chunks for all variations (original, translations, subqueries, HyDE)
-  const retrievalResults = await retrieveChunks({ vectorStore, query, workspaceId, sourceFilterCondition, translations, hydePassage });
+  const retrievalResults = await retrieveChunks({ vectorStore, query, workspaceId, sourceFilterCondition, translations, hydePassage, vectorTopK });
 
   // 7. Merge, deduplicate, and select balanced candidates using RRF
   const topChunksToRerank = await getTopChunksToReRank({ selectedSourceIds, workspaceDoc, retrievalResults });
@@ -234,7 +255,7 @@ export async function processQueryPipeline({ query, workspaceId, userId, selecte
   const rerankedDocs = await rerankDocuments(
     query,
     topChunksToRerank,
-    config.retrieval.finalTopK || topChunksToRerank.length
+    finalTopK
   );
 
   const finalChunks = rerankedDocs.length > 0 ? rerankedDocs : topChunksToRerank;
