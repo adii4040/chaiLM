@@ -266,6 +266,7 @@ async function upsertStudioArtifact({
   sourceId,
   type,
   title,
+  customPrompt = null,
   data,
   metadata,
   extraFields = {},
@@ -277,6 +278,7 @@ async function upsertStudioArtifact({
         $set: {
           sourceId,
           title,
+          customPrompt,
           data,
           metadata,
           ...extraFields,
@@ -298,6 +300,7 @@ async function upsertStudioArtifact({
     sourceId,
     type,
     title,
+    customPrompt,
     data,
     metadata,
     ...extraFields,
@@ -311,13 +314,15 @@ async function upsertStudioArtifact({
  */
 export async function generateStudyGuide(req, res) {
   try {
-    const { workspaceId, sourceId, artifactId, title, options } = req.body;
+    const { workspaceId, sourceId, artifactId, userPrompt, title, options } = req.body;
     const userId = req.user?._id;
+    const normalizedPrompt = typeof userPrompt === "string" && userPrompt.trim() ? userPrompt.trim() : null;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
     await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "study_guide" });
 
     const studyGuideData = await generateStudyGuideArtifact({
+      userPrompt: normalizedPrompt || undefined,
       sourceTitle: source.title,
       sourceType: source.sourceType,
       summaryOutline: source.summaryOutline,
@@ -332,6 +337,7 @@ export async function generateStudyGuide(req, res) {
       sourceId: source.sourceId,
       type: "study_guide",
       title: title || studyGuideData.title || `${source.title} Study Guide`,
+      customPrompt: normalizedPrompt,
       data: studyGuideData,
       metadata: {
         sourceTitle: source.title,
@@ -369,8 +375,9 @@ export async function generateStudyGuide(req, res) {
  */
 export async function generateFlashcards(req, res) {
   try {
-    const { workspaceId, sourceId, artifactId, title, cardCount, options } = req.body;
+    const { workspaceId, sourceId, artifactId, userPrompt, title, cardCount, options } = req.body;
     const userId = req.user?._id;
+    const normalizedPrompt = typeof userPrompt === "string" && userPrompt.trim() ? userPrompt.trim() : null;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
     await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "flashcards" });
@@ -381,6 +388,7 @@ export async function generateFlashcards(req, res) {
     };
 
     const flashcardData = await generateFlashcardsArtifact({
+      userPrompt: normalizedPrompt || undefined,
       sourceTitle: source.title,
       sourceType: source.sourceType,
       summaryOutline: source.summaryOutline,
@@ -395,6 +403,7 @@ export async function generateFlashcards(req, res) {
       sourceId: source.sourceId,
       type: "flashcards",
       title: title || flashcardData.deckTitle || `${source.title} Flashcards`,
+      customPrompt: normalizedPrompt,
       data: flashcardData,
       metadata: {
         sourceTitle: source.title,
@@ -434,6 +443,7 @@ export async function generateQuiz(req, res) {
   try {
     const { workspaceId, sourceId, artifactId, userPrompt, title, questionCount, difficulty, options } = req.body;
     const userId = req.user?._id;
+    const normalizedPrompt = typeof userPrompt === "string" && userPrompt.trim() ? userPrompt.trim() : null;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
     await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "quiz" });
@@ -445,7 +455,7 @@ export async function generateQuiz(req, res) {
     };
 
     const quizData = await generateQuizArtifact({
-      userPrompt,
+      userPrompt: normalizedPrompt || undefined,
       sourceTitle: source.title,
       sourceType: source.sourceType,
       summaryOutline: source.summaryOutline,
@@ -460,6 +470,7 @@ export async function generateQuiz(req, res) {
       sourceId: source.sourceId,
       type: "quiz",
       title: title || quizData.quizTitle || `${source.title} Quiz`,
+      customPrompt: normalizedPrompt,
       data: quizData,
       metadata: {
         sourceTitle: source.title,
@@ -498,13 +509,15 @@ export async function generateQuiz(req, res) {
  */
 export async function generateMindMap(req, res) {
   try {
-    const { workspaceId, sourceId, artifactId, title, options } = req.body;
+    const { workspaceId, sourceId, artifactId, userPrompt, title, options } = req.body;
     const userId = req.user?._id;
+    const normalizedPrompt = typeof userPrompt === "string" && userPrompt.trim() ? userPrompt.trim() : null;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
     await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "mindmap" });
 
     const mindmapData = await generateMindMapArtifact({
+      userPrompt: normalizedPrompt || undefined,
       sourceTitle: source.title,
       sourceType: source.sourceType,
       summaryOutline: source.summaryOutline,
@@ -519,6 +532,7 @@ export async function generateMindMap(req, res) {
       sourceId: source.sourceId,
       type: "mindmap",
       title: title || mindmapData.mapTitle || `${source.title} Mind Map`,
+      customPrompt: normalizedPrompt,
       data: mindmapData,
       metadata: {
         sourceTitle: source.title,
@@ -556,19 +570,26 @@ export async function generateMindMap(req, res) {
  */
 export async function generateAudioOverview(req, res) {
   try {
-    const { workspaceId, sourceId, artifactId, title, options } = req.body;
+    const { workspaceId, sourceId, artifactId, userPrompt, title, options } = req.body;
     const userId = req.user?._id;
+    const normalizedPrompt = typeof userPrompt === "string" && userPrompt.trim() ? userPrompt.trim() : null;
 
     const { workspace, source, effectiveUserId } = await resolveWorkspaceAndSource(workspaceId, sourceId, userId);
     await verifyRegenerationTarget({ artifactId, workspaceId, userId: effectiveUserId, type: "audio_overview" });
 
     const audioData = await generateAudioOverviewArtifact({
+      userPrompt: normalizedPrompt || undefined,
       sourceTitle: source.title,
       sourceType: source.sourceType,
       summaryOutline: source.summaryOutline,
       workspaceTitle: workspace.title,
       options: options || {},
     });
+
+    const resolvedAudioFormat =
+      audioData.audioFormat || options?.audioFormat || options?.podcastType || options?.type || "conversational deep-dive";
+    const resolvedAudioMood =
+      audioData.audioMood || options?.audioMood || options?.mood || options?.vibe || "engaging & lively";
 
     const { artifact, isUpdate } = await upsertStudioArtifact({
       artifactId,
@@ -577,6 +598,7 @@ export async function generateAudioOverview(req, res) {
       sourceId: source.sourceId,
       type: "audio_overview",
       title: title || audioData.episodeTitle || `${source.title} Audio Overview`,
+      customPrompt: normalizedPrompt,
       data: audioData,
       extraFields: {
         audioStatus: "pending",
@@ -587,8 +609,8 @@ export async function generateAudioOverview(req, res) {
         sourceTitle: source.title,
         sourceType: source.sourceType,
         targetMinutes: Number(options?.length) === 3 ? 3 : 5,
-        podcastType: audioData.podcastType || options?.podcastType || options?.type || "conversational deep-dive",
-        mood: audioData.mood || options?.mood || options?.vibe || "engaging & lively",
+        audioFormat: resolvedAudioFormat,
+        audioMood: resolvedAudioMood,
         dialogueTurns: audioData.dialogue?.length || 0,
         durationMinutesEstimate: audioData.durationMinutesEstimate || (Number(options?.length) === 3 ? 3 : 5),
       },
