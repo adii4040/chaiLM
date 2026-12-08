@@ -7,6 +7,7 @@ import {
 } from "../controllers/workspace.controller.js";
 import { verifyJwt } from "../middlewares/auth.middleware.js";
 import { checkWorkspaceLimit } from "../middlewares/entitlement.middleware.js";
+import { blockSampleWorkspaceMutation } from "../middlewares/sampleWorkspace.middleware.js";
 
 const router = Router();
 
@@ -16,6 +17,6 @@ router.post("/", checkWorkspaceLimit, handleCreateWorkspace);
 
 router.get("/", handleGetAllWorkspaces);
 router.get("/:workspaceId", handleGetWorkspaceData);
-router.delete("/:workspaceId", handleDeleteWorkspace);
+router.delete("/:workspaceId", blockSampleWorkspaceMutation, handleDeleteWorkspace);
 
 export default router;

@@ -24,8 +24,18 @@ export async function getStudioArtifacts(req, res) {
       return res.status(400).json({ error: "workspaceId query parameter is required" });
     }
 
+    const workspace = await Workspace.findOne({ workspaceId }).select("isSample userId");
+    if (!workspace) {
+      return res.status(404).json({ error: "Workspace not found" });
+    }
+
+    const isSample = Boolean(workspace.isSample);
+    if (!isSample && userId && !workspace.userId.equals(userId)) {
+      return res.status(404).json({ error: "Workspace not found" });
+    }
+
     const query = { workspaceId };
-    if (userId) query.userId = userId;
+    if (!isSample && userId) query.userId = userId;
     if (type) query.type = type;
     if (sourceId) query.sourceId = sourceId;
 
@@ -50,12 +60,16 @@ export async function getStudioArtifactById(req, res) {
     const { artifactId } = req.params;
     const userId = req.user?._id;
 
-    const query = { artifactId };
-    if (userId) query.userId = userId;
-
-    const artifact = await StudioArtifact.findOne(query);
+    const artifact = await StudioArtifact.findOne({ artifactId });
     if (!artifact) {
       return res.status(404).json({ error: "Artifact not found" });
+    }
+
+    if (userId && !artifact.userId.equals(userId)) {
+      const workspace = await Workspace.findOne({ workspaceId: artifact.workspaceId }).select("isSample");
+      if (!workspace?.isSample) {
+        return res.status(404).json({ error: "Artifact not found" });
+      }
     }
 
     return res.status(200).json({ success: true, artifact });

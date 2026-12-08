@@ -57,17 +57,19 @@ export async function handleGetWorkspaceData(req, res) {
       return res.status(400).json({ error: "Workspace ID is required" });
     }
 
-    const query = { workspaceId };
-    if (userId) query.userId = userId;
-
-    const [workspaceDoc, chatHistory] = await Promise.all([
-      Workspace.findOne(query),
-      ChatMessage.find(query).sort({ createdAt: 1 }),
-    ]);
+    const workspaceDoc = await Workspace.findOne({ workspaceId });
 
     if (!workspaceDoc) {
       return res.status(404).json({ error: "Workspace not found" });
     }
+
+    const isSample = Boolean(workspaceDoc.isSample);
+    if (!isSample && userId && !workspaceDoc.userId.equals(userId)) {
+      return res.status(404).json({ error: "Workspace not found" });
+    }
+
+    const chatQuery = isSample || !userId ? { workspaceId } : { workspaceId, userId };
+    const chatHistory = await ChatMessage.find(chatQuery).sort({ createdAt: 1 });
 
     const formattedSources = (workspaceDoc.sources || []).map((s) => ({
       sourceId: s.sourceId || s._id.toString(),
@@ -89,6 +91,7 @@ export async function handleGetWorkspaceData(req, res) {
       data: {
         workspaceId: workspaceDoc.workspaceId || workspaceDoc._id.toString(),
         title: workspaceDoc.title,
+        isSample,
         sources: formattedSources,
         history: chatHistory.map((msg) => ({
           id: msg._id,
@@ -117,15 +120,16 @@ export async function handleGetWorkspaceData(req, res) {
 export async function handleGetAllWorkspaces(req, res) {
   try {
     const userId = req.user?._id;
-    const query = userId ? { userId } : {};
+    const query = userId ? { $or: [{ userId }, { isSample: true }] } : { isSample: true };
 
     const workspaces = await Workspace.find(query)
-      .select("workspaceId title sources createdAt updatedAt")
-      .sort({ updatedAt: -1 });
+      .select("workspaceId title isSample sources createdAt updatedAt")
+      .sort({ isSample: -1, updatedAt: -1 });
 
     const formattedWorkspaces = workspaces.map((ws) => ({
       workspaceId: ws.workspaceId || ws._id.toString(),
       title: ws.title,
+      isSample: Boolean(ws.isSample),
       sourceCount: ws.sources ? ws.sources.length : 0,
       sourcesSummary: (ws.sources || []).map((s) => ({
         sourceId: s.sourceId || s._id.toString(),

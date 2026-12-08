@@ -4,6 +4,7 @@ import { upload } from "../middlewares/multer.middlewares.js";
 import { handleIndexDocument } from "../controllers/indexer.controller.js";
 import { verifyJwt } from "../middlewares/auth.middleware.js";
 import { checkDocumentAndScrapingLimit } from "../middlewares/entitlement.middleware.js";
+import { blockSampleWorkspaceMutation } from "../middlewares/sampleWorkspace.middleware.js";
 
 const router = Router();
 
@@ -22,6 +23,6 @@ const handleUpload = (req, res, next) => {
   });
 };
 
-router.post("/", handleUpload, checkDocumentAndScrapingLimit, handleIndexDocument);
+router.post("/", handleUpload, blockSampleWorkspaceMutation, checkDocumentAndScrapingLimit, handleIndexDocument);
 
 export default router;
