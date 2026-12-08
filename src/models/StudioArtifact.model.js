@@ -13,6 +13,7 @@ const StudioArtifactSchema = new mongoose.Schema(
       index: true,
     },
     title: { type: String, required: true },
+    customPrompt: { type: String, default: null },
     data: { type: mongoose.Schema.Types.Mixed, required: true },
     metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
     audioStatus: {
