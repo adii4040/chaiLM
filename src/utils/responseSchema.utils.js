@@ -177,10 +177,10 @@ export const MindMapSchema = z.object({
 export const AudioOverviewSchema = z.object({
   episodeTitle: z.string().describe("Engaging title for the podcast episode"),
   summary: z.string().describe("Short synopsis of the episode"),
-  podcastType: z.string().describe(
+  audioFormat: z.string().describe(
     "The format/style of the podcast (e.g. 'debate', 'casual banter', 'deep-dive technical', 'storytelling', 'investigative')"
   ),
-  mood: z.string().describe(
+  audioMood: z.string().describe(
     "The dominant emotional atmosphere and tonal vibe of the hosts (e.g. 'humorous & witty', 'intense & provocative', 'friendly & conversational', 'analytical & rigorous')"
   ),
   durationMinutesEstimate: z.number().describe("Estimated spoken duration in minutes"),

@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
+import { promises as fs } from "node:fs";
 import { inngest } from "../inngest/client.js";
+import { uploadOnCloudinary } from "../lib/index.js";
 import { createPendingSource } from "../services/indexer.service.js";
 import { Workspace } from "../models/Workspace.model.js";
 import { incrementUserUsage } from "../services/usage.service.js";
@@ -58,7 +60,22 @@ export async function handleIndexDocument(req, res) {
       if (!hasFile) {
         return res.status(400).json({ error: "PDF file upload is required under key 'file'" });
       }
-      payload.filePath = req.file.path;
+
+      const cloudinaryResult = await uploadOnCloudinary(req.file.path);
+      if (!cloudinaryResult) {
+        try {
+          await fs.unlink(req.file.path);
+        } catch {
+          // Ignore cleanup errors if temp file is already gone
+        }
+        return res.status(500).json({
+          error: "Failed to upload PDF file to Cloudinary",
+        });
+      }
+
+      const cloudinaryUrl = cloudinaryResult.secure_url || cloudinaryResult.url;
+      payload.filePath = cloudinaryUrl;
+      payload.url = cloudinaryUrl;
       payload.originalName = req.file.originalname;
     } else if (normalizedType === "youtube" || normalizedType === "website") {
       if (!hasUrl) {
