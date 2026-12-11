@@ -16,6 +16,14 @@ export const extractStudioOutlineFunction = inngest.createFunction(
     id: "extract-studio-outline-pipeline",
     name: "Extract Studio Outline Pipeline",
     retries: 2,
+    concurrency: [
+      { limit: 5 },
+      { limit: 2, key: "event.data.userId" },
+    ],
+    throttle: {
+      limit: 15,
+      period: "1m",
+    },
     triggers: [{ event: "studio/outline.requested" }],
     onFailure: async ({ event, error }) => {
       const originalData = event.data?.event?.data || event.data;

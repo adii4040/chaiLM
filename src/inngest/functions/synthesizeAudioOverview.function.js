@@ -13,6 +13,13 @@ export const synthesizeAudioOverviewFunction = inngest.createFunction(
     id: "synthesize-audio-overview-pipeline",
     name: "Synthesize Studio Audio Overview Pipeline",
     retries: 2,
+    concurrency: [
+      { limit: 3 },
+    ],
+    throttle: {
+      limit: 10,
+      period: "1m",
+    },
     triggers: [{ event: "studio/audio.synthesize.requested" }],
     onFailure: async ({ event, error }) => {
       const originalData = event.data?.event?.data || event.data;

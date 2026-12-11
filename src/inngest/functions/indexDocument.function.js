@@ -19,6 +19,14 @@ export const indexDocumentFunction = inngest.createFunction(
     id: "index-document-pipeline",
     name: "Index Document Ingestion Pipeline",
     retries: 3,
+    concurrency: [
+      { limit: 10 },
+      { limit: 2, key: "event.data.userId" },
+    ],
+    throttle: {
+      limit: 20,
+      period: "1m",
+    },
     triggers: [{ event: "document/index.requested" }],
     onFailure: async ({ event, error }) => {
       const originalData = event.data.event.data;
